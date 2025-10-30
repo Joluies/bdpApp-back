@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\clienteController;
 use App\Http\Controllers\productController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -13,3 +14,14 @@ Route::get('/products/{id}', [productController::class, 'show']);
 Route::put('/products/{id}', [productController::class, 'update']);
 
 Route::delete('/products/{id}', [productController::class, 'destroy']);
+
+
+Route::get('/client', [clienteController::class, 'index']);
+
+Route::post('/client', [clienteController::class, 'store']);
+
+Route::get('/client/{id}', [clienteController::class, 'show']);
+
+Route::put('/client/{id}', [clienteController::class, 'update']);
+
+Route::delete('/client/{id}', [clienteController::class, 'destroy']);
