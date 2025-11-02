@@ -132,11 +132,21 @@ class productController extends Controller
     {
         $producto = Product::findOrFail($id);
         if ($producto->urlImage) {
-            echo "producto encontrado";
-            Storage::disk('public')->delete($producto->urlImage);
-            echo $producto->urlImage;
+            // Convertir la URL completa a una ruta relativa para Storage
+            $rutaRelativa = str_replace('/storage', '', $producto->urlImage);
+            
+            // Eliminar la imagen del almacenamiento
+            if (Storage::disk('public')->exists($rutaRelativa)) {
+                Storage::disk('public')->delete($rutaRelativa);
+                echo "Imagen eliminada: $rutaRelativa";
+            } else {
+                echo "Imagen no encontrada: $rutaRelativa";
+            }
         }
-        // $producto->delete();
-        return response()->json(['success' => true, 'message' => 'Producto eliminado']);
+        
+        // Eliminar el producto de la base de datos
+        $producto->delete();
+        
+        return response()->json(['success' => true, 'message' => 'Producto eliminado correctamente']);
     }
 }
