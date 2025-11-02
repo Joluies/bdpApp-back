@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class productController extends Controller
@@ -36,6 +37,7 @@ class productController extends Controller
             'precioUnitario' => 'required|numeric',
             'precioMayorista' => 'required|numeric',
             'stock' => 'required',
+            'urlImage' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
         if ($validator->fails()) {
@@ -47,6 +49,14 @@ class productController extends Controller
             return response()->json($data, 400);
         }
 
+        // Subir imagen
+        $imagenPath = null;
+        if ($request->hasFile('urlImage')) {
+            $imagen = $request->file('urlImage');
+            $nombreImagen = time() . '_' . uniqid() . '.' . $imagen->getClientOriginalExtension();
+            $imagenPath = $imagen->storeAs('images/products', $nombreImagen, 'public'); // Almacena en storage/app/public/images/products
+        }
+
         $newProduct = Product::create([
             'nombre' => $request->nombre,
             'descripcion' => $request->descripcion,
@@ -54,6 +64,7 @@ class productController extends Controller
             'precioUnitario' => floatval($request->precioUnitario),
             'precioMayorista' => floatval($request->precioMayorista),
             'stock' => intval($request->stock),
+            'urlImage' => $imagenPath ? Storage::url($imagenPath) : null,
         ]);
 
         if (!$newProduct) {
@@ -80,6 +91,8 @@ class productController extends Controller
             return response()->json(['message' => 'Producto no encontrado'], 404);
         }
 
+        $product->imagen_url = $product->urlImage ? assert($product->urlImage) : null;
+
         return response()->json($product, 200);
     }
 
@@ -92,6 +105,7 @@ class productController extends Controller
             'precioUnitario' => 'sometimes|numeric',
             'precioMayorista' => 'sometimes|numeric',
             'stock' => 'sometimes|numeric',
+            'urlImage' => 'sometimes'
         ]);
 
         $product = Product::find($id);
@@ -107,6 +121,7 @@ class productController extends Controller
             'precioUnitario',
             'precioMayorista',
             'stock',
+            'urlImage'
         ]));
         $product->save();
 
@@ -115,18 +130,13 @@ class productController extends Controller
 
     public function destroy($id)
     {
-        $product = Product::find($id);
-
-        if (!$product) {
-            return response()->json([
-                'message' => 'Producto no encontrado'
-            ], 404);
+        $producto = Product::findOrFail($id);
+        if ($producto->urlImage) {
+            echo "producto encontrado";
+            Storage::disk('public')->delete($producto->urlImage);
+            echo $producto->urlImage;
         }
-
-        $product->delete();
-
-        return response()->json([
-            'message' => 'Producto eliminado correctamente'
-        ], 200);
+        // $producto->delete();
+        return response()->json(['success' => true, 'message' => 'Producto eliminado']);
     }
 }

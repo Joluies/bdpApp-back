@@ -18,6 +18,7 @@ class Product extends Model
         'precioUnitario',
         'precioMayorista',
         'stock',
+        'urlImage'
     ];
 
     protected $casts = [
