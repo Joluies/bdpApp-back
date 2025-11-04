@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\clienteController;
 use App\Http\Controllers\productController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/products', [productController::class, 'index']);

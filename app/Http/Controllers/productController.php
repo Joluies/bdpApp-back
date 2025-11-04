@@ -31,13 +31,13 @@ class productController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'nombre' => 'required',
-            'descripcion' => 'required',
-            'presentacion' => 'required',
+            'nombre' => 'required|max:100',
+            'descripcion' => 'required|max:500',
+            'presentacion' => 'required|max:100',
             'precioUnitario' => 'required|numeric',
             'precioMayorista' => 'required|numeric',
-            'stock' => 'required',
-            'urlImage' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'stock' => 'required|integer',
+            'urlImage' => 'sometimes|image|max:2048'
         ]);
 
         if ($validator->fails()) {
@@ -78,7 +78,8 @@ class productController extends Controller
         $data = [
             'message' => 'Producto creado satisfactoriamente 1',
             'product' => $newProduct,
-            'status' => 200
+            'status' => 200,
+            'attributes' => $request->all()
         ];
         return response()->json($data, 200);
     }
@@ -131,22 +132,31 @@ class productController extends Controller
     public function destroy($id)
     {
         $producto = Product::findOrFail($id);
+
         if ($producto->urlImage) {
-            // Convertir la URL completa a una ruta relativa para Storage
-            $rutaRelativa = str_replace('/storage', '', $producto->urlImage);
-            
-            // Eliminar la imagen del almacenamiento
-            if (Storage::disk('public')->exists($rutaRelativa)) {
-                Storage::disk('public')->delete($rutaRelativa);
-                echo "Imagen eliminada: $rutaRelativa";
+            // Quita dominio y parte '/storage/' de la URL
+            $urlImage = str_replace(url('/') . '/storage/', '', $producto->urlImage);
+            $urlImage = str_replace('/storage/', '', $urlImage);
+
+            if (Storage::disk('public')->exists($urlImage)) {
+                Storage::disk('public')->delete($urlImage);
+                $mensaje = "Imagen eliminada: $urlImage";
             } else {
-                echo "Imagen no encontrada: $rutaRelativa";
+                $mensaje = "Imagen no encontrada en storage/app/public/$urlImage";
             }
+        } else {
+            $mensaje = "El producto no tiene imagen registrada";
         }
-        
-        // Eliminar el producto de la base de datos
+
+        // Eliminar producto
         $producto->delete();
-        
-        return response()->json(['success' => true, 'message' => 'Producto eliminado correctamente']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Producto eliminado correctamente',
+            'detalle' => $mensaje
+        ]);
     }
+
+
 }
