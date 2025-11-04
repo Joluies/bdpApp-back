@@ -52,9 +52,24 @@ class productController extends Controller
         // Subir imagen
         $imagenPath = null;
         if ($request->hasFile('urlImage')) {
-            $imagen = $request->file('urlImage');
-            $nombreImagen = time() . '_' . uniqid() . '.' . $imagen->getClientOriginalExtension();
-            $imagenPath = $imagen->storeAs('images/products', $nombreImagen, 'public'); // Almacena en storage/app/public/images/products
+            $file = $request->file('urlImage');
+
+            // Ruta física dentro del public
+            $destinationPath = public_path('storage/images/products');
+
+            // Crear carpeta si no existe
+            if (!file_exists($destinationPath)) {
+                mkdir($destinationPath, 0755, true);
+            }
+
+            // Generar un nombre único para la imagen
+            $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+
+            // Mover el archivo a public/storage/images/products
+            $file->move($destinationPath, $fileName);
+
+            // Guardar la URL para mostrar en el frontend
+            $imagenPath = "/images/products/" . $fileName;
         }
 
         $newProduct = Product::create([
@@ -134,29 +149,17 @@ class productController extends Controller
         $producto = Product::findOrFail($id);
 
         if ($producto->urlImage) {
-            // Quita dominio y parte '/storage/' de la URL
-            $urlImage = str_replace(url('/') . '/storage/', '', $producto->urlImage);
-            $urlImage = str_replace('/storage/', '', $urlImage);
-
-            if (Storage::disk('public')->exists($urlImage)) {
-                Storage::disk('public')->delete($urlImage);
-                $mensaje = "Imagen eliminada: $urlImage";
+            $imagePath = public_path(str_replace(url('/'), '', $producto->urlImage));
+            if (file_exists($imagePath)) {
+                unlink($imagePath);
+                echo "Imagen eliminada: $imagePath";
             } else {
-                $mensaje = "Imagen no encontrada en storage/app/public/$urlImage";
+                echo "Imagen no encontrada: $imagePath";
             }
-        } else {
-            $mensaje = "El producto no tiene imagen registrada";
         }
 
-        // Eliminar producto
         $producto->delete();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Producto eliminado correctamente',
-            'detalle' => $mensaje
-        ]);
+        return response()->json(['success' => true, 'message' => 'Producto eliminado correctamente']);
     }
-
-
 }
