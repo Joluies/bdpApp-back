@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Cliente extends Model
 {
@@ -64,4 +65,9 @@ class Cliente extends Model
     protected $casts = [
         'tipoCliente' => 'string', // Enum: Minorista, Mayorista, Independiente
     ];
+
+    public function telefonos(): HasMany
+    {
+        return $this->hasMany(Telefono::class, 'idCliente', 'idCliente');
+    }
 }
