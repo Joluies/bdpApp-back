@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('telefono', function (Blueprint $table) {
             $table->id('idTelefono');
             $table->foreignId('idCliente')->constrained('cliente', 'idCliente')->onDelete('cascade');
-            $table->string('number')->unique();
+            $table->string('number', 9)->unique();
             $table->string('description')->nullable();
             $table->timestamps();
         });
