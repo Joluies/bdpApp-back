@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\clienteController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\productController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,3 +25,6 @@ Route::get('/client/{id}', [clienteController::class, 'show']);
 Route::put('/client/{id}', [clienteController::class, 'update']);
 
 Route::delete('/client/{id}', [clienteController::class, 'destroy']);
+
+// Nueva ruta para crear clientes con validación JSON completa
+Route::post('/customers/create', [CustomerController::class, 'createCustomer']);

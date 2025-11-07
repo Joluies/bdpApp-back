@@ -1,16 +1,33 @@
-Crea una tabla Teléfono
+Voy a usar un JSON para crear un cliente
 
-La tabla Telefono debe tener los siguientes campos:
-- idTelefono
-- idCliente
-- number
-- description
+Estas son las especificaciones del JSON para crear un cliente:
+- `tipoCliente`: El tipo de cliente, puede ser "Minorista" , "Mayorista" o "Independiente".
+- `nombre`: El nombre del cliente.
+- `apellidos`: Los apellidos del cliente.
+- `dni`: El número de identidad del cliente.
+- `ruc`: El número de registro único del cliente. (opcional para Minorista e Independiente)
+- `razonSocial`: La razón social del cliente. (opcional para Minorista e Independiente)
+- `direccion`: La dirección del cliente.
+- `telefonos`: Un array de objetos que contiene los números de teléfono del cliente [minimo 1]. Cada objeto tiene las siguientes propiedades:
+    - `description`: La descripción del número de teléfono (por ejemplo, "Móvil Personal", "Oficina/Trabajo", "Móvil de Emergencia").
+    - `number`: El número de teléfono.
 
-Un cliente puede tener varios teléfonos, por lo que la relación es de uno a muchos entre Cliente y Telefono.
-
-El número del cliente es único, por lo que se debe agregar una restricción única en el campo number de la tabla Telefono.
-
-Además, se debe agregar una restricción de clave externa en el campo idCliente de la tabla Telefono, referenciando el campo idCliente de la tabla Cliente.
-
-Si borro el cliente, se borran sus números de teléfono.
-
+{
+    "tipoCliente": "Minorista",
+    "nombre": "Javier",
+    "apellidos": "Pérez Gómez",
+    "dni": "78945612",
+    "ruc": "10789456123",
+    "razonSocial": "Javier Pérez Servicios E.I.R.L.",
+    "direccion": "Av. Las Flores 123, San Martín de Porres",
+    "telefonos": [
+        {
+            "description": "Móvil Personal",
+            "number": "987654321"
+        },
+        {
+            "description": "Móvil de Emergencia",
+            "number": "999888777"
+        }
+    ]
+}

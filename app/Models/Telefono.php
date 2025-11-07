@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Telefono extends Model
 {
+    protected $table = 'telefono';
+    
     protected $primaryKey = 'idTelefono';
 
     protected $fillable = [
