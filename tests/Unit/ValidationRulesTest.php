@@ -21,6 +21,7 @@ class ValidationRulesTest extends TestCase
         $this->assertTrue($this->validateRule($rule, '12345678'));
         $this->assertTrue($this->validateRule($rule, '87654321'));
         $this->assertTrue($this->validateRule($rule, '11223344'));
+        $this->assertTrue($this->validateRule($rule, '02345678'));  // Empieza con 0
     }
 
     public function test_dni_rule_invalid()
@@ -30,7 +31,6 @@ class ValidationRulesTest extends TestCase
         // DNI inválidos
         $this->assertFalse($this->validateRule($rule, '1234567'));   // 7 dígitos
         $this->assertFalse($this->validateRule($rule, '123456789')); // 9 dígitos
-        $this->assertFalse($this->validateRule($rule, '02345678'));  // Empieza con 0
         $this->assertFalse($this->validateRule($rule, 'abcdefgh'));  // Letras
         $this->assertFalse($this->validateRule($rule, '1234 5678')); // Con espacio
     }

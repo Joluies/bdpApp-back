@@ -17,9 +17,9 @@ class DniRule implements ValidationRule
             $fail('El :attribute debe ser exactamente 8 dígitos numéricos.');
         }
 
-        // Validar que empiece con un dígito válido (1-9 para DNI peruano)
-        if (!preg_match('/^[1-9]/', $value)) {
-            $fail('El :attribute debe empezar con un dígito válido (1-9).');
+        // Validar que empiece con un dígito válido (0-9 para DNI peruano)
+        if (!preg_match('/^[0-9]/', $value)) {
+            $fail('El :attribute debe empezar con un dígito válido (0-9).');
         }
     }
 }
