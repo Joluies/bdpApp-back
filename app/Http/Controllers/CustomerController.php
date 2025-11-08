@@ -14,6 +14,89 @@ use Illuminate\Support\Facades\Validator;
 class CustomerController extends Controller
 {
     /**
+     * Listar clientes con paginación y filtros.
+     */
+    public function index(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->query(), [
+                'page' => 'sometimes|integer|min:1',
+                'limit' => 'sometimes|integer|min:1|max:100',
+                'tipo' => 'sometimes|string|in:Minorista,Mayorista,Independiente',
+                'nombre' => 'sometimes|string|max:100',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Parámetros inválidos',
+                    'errors' => $validator->errors(),
+                ], 400);
+            }
+
+            $params = $validator->validated();
+            $limit = $params['limit'] ?? 10;
+
+            $query = Cliente::with('telefonos');
+
+            if (!empty($params['tipo'])) {
+                $query->where('tipoCliente', $params['tipo']);
+            }
+            if (!empty($params['nombre'])) {
+                $query->where('nombre', 'like', '%' . $params['nombre'] . '%');
+            }
+
+            $customers = $query->paginate($limit)->appends($request->query());
+
+            return \App\Http\Resources\CustomerResource::collection($customers)
+                ->additional(['success' => true]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error interno al listar clientes',
+                'error' => config('app.debug') ? $e->getMessage() : 'Internal Server Error',
+            ], 500);
+        }
+    }
+
+    /**
+     * Mostrar un cliente específico por idCliente.
+     */
+    public function show($id)
+    {
+        try {
+            $idValidator = Validator::make(['id' => $id], [
+                'id' => 'required|integer|min:1',
+            ]);
+
+            if ($idValidator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ID inválido',
+                    'errors' => $idValidator->errors(),
+                ], 400);
+            }
+
+            $cliente = Cliente::with('telefonos')->find($id);
+            if (!$cliente) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cliente no encontrado',
+                ], 404);
+            }
+
+            return (new \App\Http\Resources\CustomerResource($cliente))
+                ->additional(['success' => true]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error interno al obtener el cliente',
+                'error' => config('app.debug') ? $e->getMessage() : 'Internal Server Error',
+            ], 500);
+        }
+    }
+
+    /**
      * Crear un nuevo cliente con validación JSON completa
      */
     public function createCustomer(Request $request)

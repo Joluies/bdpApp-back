@@ -1,33 +1,48 @@
-Voy a usar un JSON para crear un cliente
-
-Estas son las especificaciones del JSON para crear un cliente:
-- `tipoCliente`: El tipo de cliente, puede ser "Minorista" , "Mayorista" o "Independiente".
-- `nombre`: El nombre del cliente.
-- `apellidos`: Los apellidos del cliente.
-- `dni`: El número de identidad del cliente.
-- `ruc`: El número de registro único del cliente. (opcional para Minorista e Independiente)
-- `razonSocial`: La razón social del cliente. (opcional para Minorista e Independiente)
-- `direccion`: La dirección del cliente.
-- `telefonos`: Un array de objetos que contiene los números de teléfono del cliente [minimo 1]. Cada objeto tiene las siguientes propiedades:
-    - `description`: La descripción del número de teléfono (por ejemplo, "Móvil Personal", "Oficina/Trabajo", "Móvil de Emergencia").
-    - `number`: El número de teléfono.
-
+Crea un api para consultar todos los clientes.
+El api base es:
+GET /api/customers
+Necesito recibir los datos de los clientes en formato JSON.
+y su teléfonos tambien en formato JSON.
 {
-    "tipoCliente": "Minorista",
-    "nombre": "Javier",
-    "apellidos": "Pérez Gómez",
-    "dni": "78945612",
-    "ruc": "10789456123",
-    "razonSocial": "Javier Pérez Servicios E.I.R.L.",
-    "direccion": "Av. Las Flores 123, San Martín de Porres",
+    "idCliente": 4,
+    "nombre": "Scott",
+    "apellidos": "Palomino",
+    "tipoCliente": "Mayorista",
+    "dni": "34503969",
+    "ruc": "20706029597",
+    "razonSocial": "DrompsDev",
+    "direccion": "Sector 2 Grupo 16 Manzana G Lote 20",
     "telefonos": [
         {
-            "description": "Móvil Personal",
-            "number": "987654321"
-        },
-        {
-            "description": "Móvil de Emergencia",
-            "number": "999888777"
+            "idTelefono": 1,
+            "numero": "987654321",
+            "description": "Celular"
         }
-    ]
+    ],
+    "created_at": "2025-11-08T20:57:33.000000Z",
+    "updated_at": "2025-11-08T20:57:33.000000Z"
+},
+
+Y tambiem para buscar un cliente por id.
+GET /api/customers/{id}
+Necesito recibir los datos del cliente en formato JSON.
+y su teléfonos tambien en formato JSON.
+{
+    "idCliente": 4,
+    "nombre": "Scott",
+    "apellidos": "Palomino",
+    "tipoCliente": "Mayorista",
+    "dni": "34503969",
+    "ruc": "20706029597" // o null si es minorista,
+    "razonSocial": "DrompsDev" // o null si es minorista,
+    "direccion": "Sector 2 Grupo 16 Manzana G Lote 20",
+    "telefonos": [
+        {
+            "idTelefono": 1,
+            "numero": "987654321",
+            "description": "Celular"
+        } // puede ser uno o más
+    ],
+    "created_at": "2025-11-08T20:57:33.000000Z",
+    "updated_at": "2025-11-08T20:57:33.000000Z"
 }

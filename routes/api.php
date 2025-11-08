@@ -28,3 +28,7 @@ Route::delete('/client/{id}', [clienteController::class, 'destroy']);
 
 // Nueva ruta para crear clientes con validación JSON completa
 Route::post('/customers/create', [CustomerController::class, 'createCustomer']);
+
+// Endpoints RESTful solicitados
+Route::get('/customers', [CustomerController::class, 'index']);
+Route::get('/customers/{id}', [CustomerController::class, 'show']);
