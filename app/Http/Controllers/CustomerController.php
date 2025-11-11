@@ -580,6 +580,73 @@ class CustomerController extends Controller
     }
 
     /**
+     * Eliminar un cliente y sus recursos asociados (teléfonos y fotos de fachada)
+     */
+    public function destroyCustomer($id)
+    {
+        try {
+            // Validar ID
+            $idValidator = Validator::make(['id' => $id], [
+                'id' => 'required|integer|min:1',
+            ]);
+
+            if ($idValidator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ID inválido',
+                    'errors' => $idValidator->errors(),
+                ], 400);
+            }
+
+            // Buscar cliente
+            $cliente = Cliente::find($id);
+            if (!$cliente) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cliente no encontrado',
+                ], 404);
+            }
+
+            DB::beginTransaction();
+            try {
+                // Eliminar fotos de fachada (archivo físico y registro)
+                $fotos = FotoFachada::where('idCliente', $cliente->idCliente)->get();
+                foreach ($fotos as $foto) {
+                    // La columna 'foto' almacena una URL tipo "/storage/images/fotosFachada/<archivo>"
+                    $basename = basename($foto->foto);
+                    $path = public_path('storage/images/fotosFachada/' . $basename);
+                    if (file_exists($path)) {
+                        @unlink($path);
+                    }
+                    $foto->delete();
+                }
+
+                // Eliminar teléfonos asociados
+                Telefono::where('idCliente', $cliente->idCliente)->delete();
+
+                // Eliminar cliente
+                $cliente->delete();
+
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Cliente eliminado exitosamente',
+                ], 200);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al eliminar el cliente',
+                'error' => config('app.debug') ? $e->getMessage() : 'Internal Server Error',
+            ], 500);
+        }
+    }
+
+    /**
      * Validaciones adicionales según el tipo de cliente
      */
     private function validateByCustomerType(array $data)
