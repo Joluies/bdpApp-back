@@ -317,31 +317,11 @@ class CustomerController extends Controller
      */
     private function validateByCustomerType(array $data)
     {
-        $errors = [];
-
-        switch ($data['tipoCliente']) {
-            case 'Mayorista':
-                if (empty($data['ruc'])) {
-                    $errors['ruc'] = ['El RUC es obligatorio para clientes Mayoristas'];
-                }
-                if (empty($data['razonSocial'])) {
-                    $errors['razonSocial'] = ['La Razón Social es obligatoria para clientes Mayoristas'];
-                }
-                break;
-
-            case 'Minorista':
-            case 'Independiente':
-                // RUC y Razón Social son opcionales, pero si se proporcionan deben ser válidos
-                if (!empty($data['ruc']) && empty($data['razonSocial'])) {
-                    $errors['razonSocial'] = ['Si proporciona RUC, debe proporcionar también la Razón Social'];
-                }
-                if (empty($data['ruc']) && !empty($data['razonSocial'])) {
-                    $errors['ruc'] = ['Si proporciona Razón Social, debe proporcionar también el RUC'];
-                }
-                break;
-        }
-
-        return empty($errors) ? true : $errors;
+        // A partir de la nueva lógica: RUC y razón social son opcionales
+        // para todos los tipos de cliente y no tienen validaciones cruzadas.
+        // Se mantienen las reglas de validación individuales ya definidas
+        // en el validador principal (formato, longitud, etc.).
+        return true;
     }
 
     /**

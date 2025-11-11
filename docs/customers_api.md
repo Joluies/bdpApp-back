@@ -126,7 +126,7 @@
 ```
 
 ## Notas
-- Los campos `ruc` y `razonSocial` pueden ser `null` para clientes `Minorista` o cuando corresponda.
+- Los campos `ruc` y `razonSocial` ahora son opcionales para cualquier tipo de cliente (`Minorista`, `Mayorista`, `Independiente`). Pueden ser `null` sin restricciones cruzadas.
 - El arreglo `telefonos` siempre es un arreglo, puede ser vacío.
 - El arreglo `fotosFachada` siempre es un arreglo, puede ser vacío.
 - La paginación devuelve `links` y `meta` estándar de Laravel.
@@ -173,6 +173,85 @@
 ```
 
 Nota: Para incluir fotos de fachada debes enviar el request como `multipart/form-data`.
+
+### Especificación (OpenAPI) del request
+
+```yaml
+paths:
+  /api/customers/create:
+    post:
+      summary: Crear un cliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipoCliente, nombre, apellidos, dni, direccion, telefonos]
+              properties:
+                tipoCliente:
+                  type: string
+                  enum: [Minorista, Mayorista, Independiente]
+                nombre:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                apellidos:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                dni:
+                  type: string
+                  description: Validado por regla interna
+                ruc:
+                  type: string
+                  nullable: true
+                  description: Opcional; validado por regla interna (debe empezar con 10 o 20)
+                razonSocial:
+                  type: string
+                  nullable: true
+                  minLength: 5
+                  maxLength: 200
+                direccion:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+                telefonos:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [description, number]
+                    properties:
+                      description:
+                        type: string
+                        maxLength: 50
+                      number:
+                        type: string
+                        description: Validado por regla interna
+          multipart/form-data:
+            schema:
+              type: object
+              allOf:
+                - $ref: '#/paths/~1api~1customers~1create/post/requestBody/content/application~1json/schema'
+              properties:
+                fotosFachada:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: string
+                    format: binary
+                fotoFachada:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Cliente creado exitosamente
+        '422':
+          description: Errores de validación
+        '409':
+          description: Conflictos (DNI o teléfonos existentes)
+```
 
 ### Subir múltiples fotos de fachada
 - Envía el request como `multipart/form-data` y adjunta hasta 3 imágenes usando el mismo campo de formulario.
@@ -271,6 +350,7 @@ o
 ```
 
 ## Notas adicionales
+- Se permite crear clientes no mayoristas con `ruc` que empieza con `20`. No se fuerza el tipo de cliente por el prefijo del RUC.
 - Para servir archivos desde `storage`, asegúrate de tener el enlace simbólico creado:
   - `GET /create-storage-link` (ruta de utilidad incluida) o `php artisan storage:link`.
 - Los listados y el detalle (`GET /api/customers` y `GET /api/customers/{id}`) retornan teléfonos, y pueden ampliarse en el futuro para incluir `fotosFachada` si se requiere.

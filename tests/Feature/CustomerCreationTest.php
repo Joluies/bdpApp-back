@@ -142,17 +142,16 @@ class CustomerCreationTest extends TestCase
     }
 
     /**
-     * Test validation error for Mayorista without RUC
+     * Test successful creation for Mayorista without RUC and razonSocial (now optional)
      */
-    public function test_validation_error_mayorista_without_ruc()
+    public function test_successful_customer_creation_mayorista_without_ruc_razon_social()
     {
         $customerData = [
             'tipoCliente' => 'Mayorista',
             'nombre' => 'Carlos',
             'apellidos' => 'Rodríguez López',
             'dni' => '12345678',
-            // Missing RUC
-            'razonSocial' => 'Importaciones Rodríguez S.A.C.',
+            // Sin RUC ni razón social
             'direccion' => 'Av. Industrial 456, Lima',
             'telefonos' => [
                 [
@@ -164,12 +163,41 @@ class CustomerCreationTest extends TestCase
 
         $response = $this->postJson('/api/customers/create', $customerData);
 
-        $response->assertStatus(422)
+        $response->assertStatus(201)
                  ->assertJson([
-                     'success' => false,
-                     'message' => 'Error de validación según tipo de cliente'
-                 ])
-                 ->assertJsonPath('errors.ruc', ['El RUC es obligatorio para clientes Mayoristas']);
+                     'success' => true,
+                     'message' => 'Cliente creado exitosamente'
+                 ]);
+    }
+
+    /**
+     * Test successful creation for Minorista with RUC starting with 20 (not Mayorista)
+     */
+    public function test_successful_customer_creation_minorista_with_ruc_20()
+    {
+        $customerData = [
+            'tipoCliente' => 'Minorista',
+            'nombre' => 'Ana',
+            'apellidos' => 'García López',
+            'dni' => '87654321',
+            'ruc' => '20123456789', // RUC que empieza con 20
+            // Sin razón social
+            'direccion' => 'Jr. Los Laureles 789, Trujillo',
+            'telefonos' => [
+                [
+                    'description' => 'Contacto',
+                    'number' => '911223344'
+                ]
+            ]
+        ];
+
+        $response = $this->postJson('/api/customers/create', $customerData);
+
+        $response->assertStatus(201)
+                 ->assertJson([
+                     'success' => true,
+                     'message' => 'Cliente creado exitosamente'
+                 ]);
     }
 
     /**
