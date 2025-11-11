@@ -125,7 +125,7 @@
 ## Crear un cliente
 
 - Endpoint: `POST /api/customers/create`
-- Content-Type: `multipart/form-data`
+- Content-Type: `application/json` (sin imágenes) o `multipart/form-data` (con imágenes)
 - Campos requeridos:
   - `tipoCliente` (`Minorista | Mayorista | Independiente`)
   - `nombre` (string, min: 2, max: 100)
@@ -138,13 +138,15 @@
 - Campos opcionales:
   - `ruc` (string, validado por regla interna)
   - `razonSocial` (string, min: 5, max: 200)
-  - `fotoFachada` (archivo, `image`, tamaño máximo 2MB)
+  - `fotosFachada` (arreglo opcional de imágenes, máx. 3; cada una `image`, tamaño máximo 2MB)
+  - `fotoFachada` (compatibilidad con una sola imagen; `image`, tamaño máximo 2MB)
 
-### Observaciones sobre `fotoFachada`
-- Se almacena físicamente en `public/storage/images/fotosFachada/`.
-- El nombre del archivo sigue el formato: `idCliente_idFotoFachada.extensión`.
-- La URL se devuelve utilizando `Storage::url`, con un formato como: `/storage/images/fotosFachada/123_456.jpg`.
-- La lógica de guardado es idéntica a la de fotos de productos implementada en `productController`.
+### Observaciones sobre imágenes de fachada
+- Las imágenes se almacenan físicamente en `public/storage/images/fotosFachada/`.
+- El nombre de cada archivo sigue el formato: `idCliente_idFotoFachada.extensión`.
+- Las URLs se devuelven utilizando `Storage::url`, por ejemplo: `/storage/images/fotosFachada/123_456.jpg`.
+- Lógica coherente con el manejo de imágenes de productos.
+- Límite: Máximo 3 imágenes por cliente en la creación.
 
 ### Ejemplo de request (JSON)
 ```json
@@ -163,12 +165,13 @@
 Nota: Para incluir fotos de fachada debes enviar el request como `multipart/form-data`.
 
 ### Subir múltiples fotos de fachada
-- Envía el request como `multipart/form-data` y adjunta varias imágenes usando el mismo campo de formulario.
+- Envía el request como `multipart/form-data` y adjunta hasta 3 imágenes usando el mismo campo de formulario.
 - Ejemplo de estructura del formulario (conceptual):
   - Campos de texto como arriba (tipoCliente, nombre, apellidos, etc.).
   - `telefonos[0][description]`, `telefonos[0][number]`, etc.
-  - `fotoFachada[]` (adjunta una o más imágenes, cada una `image`, máx. 2MB)
-- Cada imagen será almacenada en `public/storage/images/fotosFachada/` y registrada con nombre `idCliente_idFotoFachada.extensión`.
+  - `fotosFachada[]` (adjunta una o más imágenes, cada una `image`, máx. 2MB)
+- Compatibilidad: también puedes enviar una sola imagen bajo el campo `fotoFachada`.
+- Cada imagen se almacenará en `public/storage/images/fotosFachada/` y se registrará con nombre `idCliente_idFotoFachada.extensión`.
 
 ### Respuesta 201
 ```json
@@ -224,7 +227,9 @@ Nota: Para incluir fotos de fachada debes enviar el request como `multipart/form
   "success": false,
   "message": "Errores de validación",
   "errors": {
-    "fotoFachada": ["The fotoFachada must be an image."]
+    "fotosFachada": ["The fotosFachada must be an array.", "The fotosFachada must not have more than 3 items."],
+    "fotosFachada.0": ["The fotosFachada.0 must be an image.", "The fotosFachada.0 may not be greater than 2048 kilobytes."],
+    "fotoFachada": ["The fotoFachada must be an image.", "The fotoFachada may not be greater than 2048 kilobytes."]
   }
 }
 ```
@@ -259,3 +264,46 @@ o
 - Para servir archivos desde `storage`, asegúrate de tener el enlace simbólico creado:
   - `GET /create-storage-link` (ruta de utilidad incluida) o `php artisan storage:link`.
 - Los listados y el detalle (`GET /api/customers` y `GET /api/customers/{id}`) retornan teléfonos, y pueden ampliarse en el futuro para incluir `fotosFachada` si se requiere.
+
+## Ejemplos `curl`
+
+- Sin imágenes (JSON):
+```
+curl -X POST http://localhost:8000/api/customers/create \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tipoCliente": "Minorista",
+    "nombre": "Juan",
+    "apellidos": "Pérez",
+    "dni": "12345678",
+    "direccion": "Calle Falsa 123, Ciudad",
+    "telefonos": [{"description": "Principal", "number": "987654321"}]
+  }'
+```
+
+- Con múltiples imágenes (multipart/form-data):
+```
+curl -X POST http://localhost:8000/api/customers/create \
+  -F 'tipoCliente=Minorista' \
+  -F 'nombre=Juan' \
+  -F 'apellidos=Pérez' \
+  -F 'dni=12345678' \
+  -F 'direccion=Calle Falsa 123, Ciudad' \
+  -F 'telefonos[0][description]=Principal' \
+  -F 'telefonos[0][number]=987654321' \
+  -F 'fotosFachada[]=@/ruta/imagen1.png' \
+  -F 'fotosFachada[]=@/ruta/imagen2.jpg'
+```
+
+- Compatibilidad con una sola imagen:
+```
+curl -X POST http://localhost:8000/api/customers/create \
+  -F 'tipoCliente=Minorista' \
+  -F 'nombre=Juan' \
+  -F 'apellidos=Pérez' \
+  -F 'dni=12345678' \
+  -F 'direccion=Calle Falsa 123, Ciudad' \
+  -F 'telefonos[0][description]=Principal' \
+  -F 'telefonos[0][number]=987654321' \
+  -F 'fotoFachada=@/ruta/imagen.png'
+```

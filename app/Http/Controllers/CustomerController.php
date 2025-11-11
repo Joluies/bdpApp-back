@@ -116,7 +116,10 @@ class CustomerController extends Controller
                 'telefonos' => 'required|array|min:1',
                 'telefonos.*.description' => 'required|string|max:50',
                 'telefonos.*.number' => ['required', 'string', new PhoneNumberRule()],
-                // Validación de foto de fachada
+                // Validación de fotos de fachada (arreglo opcional, máximo 3 imágenes)
+                'fotosFachada' => 'sometimes|array|max:3',
+                'fotosFachada.*' => 'image|max:2048',
+                // Compatibilidad: permitir también una sola imagen bajo fotoFachada
                 'fotoFachada' => 'sometimes|image|max:2048',
             ]);
 
@@ -191,15 +194,19 @@ class CustomerController extends Controller
                     ]);
                 }
 
-                // Subir y registrar foto de fachada si se envía
-                if ($request->hasFile('fotoFachada')) {
-                    $file = $request->file('fotoFachada');
+                // Subir y registrar fotos de fachada si se envían (arreglo de hasta 3 imágenes)
+                if ($request->hasFile('fotosFachada')) {
+                    $files = $request->file('fotosFachada');
 
-                    // Crear registro para obtener idFotoFachada
-                    $fotoRegistro = FotoFachada::create([
-                        'idCliente' => $cliente->idCliente,
-                        'foto' => '',
-                    ]);
+                    // Validación de formato del arreglo
+                    if (!is_array($files)) {
+                        throw new \InvalidArgumentException('El campo fotosFachada debe ser un arreglo de archivos.');
+                    }
+
+                    // Validación de cantidad máxima (defensiva además de la regla de validación)
+                    if (count($files) > 3) {
+                        throw new \InvalidArgumentException('No se permiten más de 3 imágenes en fotosFachada.');
+                    }
 
                     // Ruta física dentro del public (coherente con products)
                     $destinationPath = public_path('storage/images/fotosFachada');
@@ -209,14 +216,64 @@ class CustomerController extends Controller
                         mkdir($destinationPath, 0755, true);
                     }
 
-                    // Nombre de archivo: idCliente_idFotoFachada.extensión
+                    foreach ($files as $file) {
+                        // Validación adicional del archivo (estado de carga)
+                        if (!$file->isValid()) {
+                            throw new \RuntimeException('Una de las imágenes es inválida o excede el tamaño permitido.');
+                        }
+
+                        // Crear registro para obtener idFotoFachada
+                        $fotoRegistro = FotoFachada::create([
+                            'idCliente' => $cliente->idCliente,
+                            'foto' => '',
+                        ]);
+
+                        // Nombre de archivo: idCliente_idFotoFachada.extensión
+                        $extension = $file->getClientOriginalExtension();
+                        $fileName = $cliente->idCliente . '_' . $fotoRegistro->idFotoFachada . '.' . $extension;
+
+                        try {
+                            // Mover el archivo
+                            $file->move($destinationPath, $fileName);
+                        } catch (\Exception $e) {
+                            throw new \Exception('Error al guardar la imagen de fachada: ' . $e->getMessage());
+                        }
+
+                        // Guardar la URL usando la misma lógica que productos
+                        $relativePath = "/images/fotosFachada/" . $fileName;
+                        $fotoRegistro->foto = Storage::url($relativePath);
+                        $fotoRegistro->save();
+                    }
+                }
+                // Compatibilidad: manejo de una sola imagen bajo fotoFachada
+                elseif ($request->hasFile('fotoFachada')) {
+                    $file = $request->file('fotoFachada');
+
+                    if (!$file->isValid()) {
+                        throw new \RuntimeException('La imagen enviada es inválida o excede el tamaño permitido.');
+                    }
+
+                    // Ruta física dentro del public (coherente con products)
+                    $destinationPath = public_path('storage/images/fotosFachada');
+                    if (!file_exists($destinationPath)) {
+                        mkdir($destinationPath, 0755, true);
+                    }
+
+                    // Crear registro para obtener idFotoFachada
+                    $fotoRegistro = FotoFachada::create([
+                        'idCliente' => $cliente->idCliente,
+                        'foto' => '',
+                    ]);
+
                     $extension = $file->getClientOriginalExtension();
                     $fileName = $cliente->idCliente . '_' . $fotoRegistro->idFotoFachada . '.' . $extension;
 
-                    // Mover el archivo
-                    $file->move($destinationPath, $fileName);
+                    try {
+                        $file->move($destinationPath, $fileName);
+                    } catch (\Exception $e) {
+                        throw new \Exception('Error al guardar la imagen de fachada: ' . $e->getMessage());
+                    }
 
-                    // Guardar la URL usando la misma lógica que productos
                     $relativePath = "/images/fotosFachada/" . $fileName;
                     $fotoRegistro->foto = Storage::url($relativePath);
                     $fotoRegistro->save();
