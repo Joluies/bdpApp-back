@@ -24,6 +24,7 @@ class CustomerResource extends JsonResource
             'razonSocial' => $this->razon_social ?? null,
             'direccion' => $this->direccion,
             'telefonos' => TelefonoResource::collection($this->whenLoaded('telefonos')), // always array when loaded
+            'fotosFachada' => FotoFachadaResource::collection($this->whenLoaded('fotosFachada')),
             'created_at' => $this->created_at?->toJSON(),
             'updated_at' => $this->updated_at?->toJSON(),
         ];

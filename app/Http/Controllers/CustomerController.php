@@ -79,7 +79,11 @@ class CustomerController extends Controller
                 ], 400);
             }
 
-            $cliente = Cliente::with('telefonos')->find($id);
+            // Eager load relaciones con proyección de columnas para eficiencia
+            $cliente = Cliente::with([
+                'telefonos:idTelefono,idCliente,number,description',
+                'fotosFachada:idFotoFachada,idCliente,foto,created_at,updated_at',
+            ])->find($id);
             if (!$cliente) {
                 return response()->json([
                     'success' => false,

@@ -93,6 +93,15 @@
         "description": "Celular"
       }
     ],
+    "fotosFachada": [
+      {
+        "idFotoFachada": 7,
+        "idCliente": 4,
+        "foto": "4_7.jpg",
+        "created_at": "2025-11-11T03:01:03.000000Z",
+        "updated_at": "2025-11-11T03:01:03.000000Z"
+      }
+    ],
     "created_at": "2025-11-08T20:57:33.000000Z",
     "updated_at": "2025-11-08T20:57:33.000000Z"
   }
@@ -119,6 +128,7 @@
 ## Notas
 - Los campos `ruc` y `razonSocial` pueden ser `null` para clientes `Minorista` o cuando corresponda.
 - El arreglo `telefonos` siempre es un arreglo, puede ser vacío.
+- El arreglo `fotosFachada` siempre es un arreglo, puede ser vacío.
 - La paginación devuelve `links` y `meta` estándar de Laravel.
 - Filtros disponibles: `tipo` y `nombre`.
 

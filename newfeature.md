@@ -1,19 +1,39 @@
-Crea una tabla FotoFachada con los siguientes campos:
-- idFotoFachada (int, primary key, auto increment)
-- idCliente (int, foreign key)
-- foto (string)
-- created_at (timestamp)
-- updated_at (timestamp)
-
-La foto de la fachada se debe guardar en la carpeta public/storage/images/fotosFachada/
-Cada foto debe tener un nombre único, por ejemplo: idCliente_idFotoFachada.jpg
-
-La logica de guardado de la foto de la fachada debe ser identica a como se guarda la foto de los productos. [productController.php]
-
-Luego, modificar el método store de la clase CustomerController para guardar la foto de la fachada.
-Por último, agrega test para verificar que la foto de la fachada se guarda correctamente.
-
-Reglas para guardar la foto de la fachada:
-- El archivo debe ser una imagen (cualquier formato de imagen).
-- El archivo debe tener un peso máximo de 2MB.
-
+Al momento de hacer GET a /api/customers/{id}, se debe agregar la foto de la fachada al objeto de respuesta.
+{
+    "data": {
+        "idCliente": 7,
+        "nombre": "Scott",
+        "apellidos": "Palomino",
+        "tipoCliente": "Minorista",
+        "dni": "80705961",
+        "ruc": null,
+        "razonSocial": null,
+        "direccion": "Sector 2 Grupo 16 Manzana G Lote 20",
+        "telefonos": [
+            {
+                "idTelefono": 8,
+                "numero": "987731753",
+                "description": "Telefono de Oficina"
+            }
+        ],
+		"fotosFachada": [
+            {
+                "idFotoFachada": 7,
+                "idCliente": 7,
+                "foto": "7_1700534463.jpg",
+                "created_at": "2025-11-11T03:01:03.000000Z",
+                "updated_at": "2025-11-11T03:01:03.000000Z"
+            },
+			{
+                "idFotoFachada": 8,
+                "idCliente": 7,
+                "foto": "7_1700534463.jpg",
+                "created_at": "2025-11-11T03:01:03.000000Z",
+                "updated_at": "2025-11-11T03:01:03.000000Z"
+            },
+        ],
+        "created_at": "2025-11-11T03:01:03.000000Z",
+        "updated_at": "2025-11-11T03:01:03.000000Z"
+    },
+    "success": true
+}
