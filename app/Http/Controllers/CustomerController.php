@@ -313,6 +313,273 @@ class CustomerController extends Controller
     }
 
     /**
+     * Actualizar un cliente existente
+     */
+    public function updateCustomer(Request $request, $id)
+    {
+        try {
+            // Validar ID
+            $idValidator = Validator::make(['id' => $id], [
+                'id' => 'required|integer|min:1',
+            ]);
+
+            if ($idValidator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ID inválido',
+                    'errors' => $idValidator->errors(),
+                ], 400);
+            }
+
+            // Cargar cliente
+            $cliente = Cliente::with(['telefonos', 'fotosFachada'])->find($id);
+            if (!$cliente) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cliente no encontrado',
+                ], 404);
+            }
+
+            // Validar payload (parcial)
+            $validator = Validator::make($request->all(), [
+                'tipoCliente' => 'sometimes|string|in:Minorista,Mayorista,Independiente',
+                'nombre' => 'sometimes|string|min:2|max:100',
+                'apellidos' => 'sometimes|string|min:2|max:100',
+                'dni' => ['sometimes', 'string', new DniRule()],
+                'ruc' => ['sometimes', 'nullable', 'string', new RucRule()],
+                'razonSocial' => 'sometimes|nullable|string|min:5|max:200',
+                'direccion' => 'sometimes|string|min:10|max:500',
+                // Teléfonos (reemplazo total si se envía)
+                'telefonos' => 'sometimes|array',
+                'telefonos.*.description' => 'required_with:telefonos|string|max:50',
+                'telefonos.*.number' => ['required_with:telefonos', 'string', new PhoneNumberRule()],
+                // Fotos de fachada
+                'fotosFachada' => 'sometimes|array|max:3',
+                'fotosFachada.*' => 'image|max:2048',
+                'fotoFachada' => 'sometimes|image|max:2048',
+                'fotosEliminar' => 'sometimes|array',
+                'fotosEliminar.*' => 'integer|min:1',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Errores de validación',
+                    'errors' => $validator->errors(),
+                ], 422);
+            }
+
+            $data = $validator->validated();
+
+            // Sanitización parcial
+            if (isset($data['nombre'])) {
+                $data['nombre'] = $this->sanitizeText($data['nombre']);
+            }
+            if (isset($data['apellidos'])) {
+                $data['apellidos'] = $this->sanitizeText($data['apellidos']);
+            }
+            if (array_key_exists('razonSocial', $data) && $data['razonSocial'] !== null) {
+                $data['razonSocial'] = $this->sanitizeText($data['razonSocial']);
+            }
+            if (isset($data['direccion'])) {
+                $data['direccion'] = $this->sanitizeText($data['direccion']);
+            }
+            if (isset($data['telefonos'])) {
+                foreach ($data['telefonos'] as &$tel) {
+                    $tel['description'] = $this->sanitizeText($tel['description']);
+                    $tel['number'] = preg_replace('/[^0-9]/', '', $tel['number']);
+                }
+                unset($tel);
+            }
+
+            // Unicidad DNI (si se envía)
+            if (isset($data['dni'])) {
+                $dniExiste = Cliente::where('dni', $data['dni'])
+                    ->where('idCliente', '!=', $cliente->idCliente)
+                    ->exists();
+                if ($dniExiste) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'El DNI ya está registrado',
+                    ], 409);
+                }
+            }
+
+            // Unicidad teléfonos (si se envían)
+            if (isset($data['telefonos'])) {
+                $existingPhones = [];
+                foreach ($data['telefonos'] as $telefono) {
+                    $exists = Telefono::where('number', $telefono['number'])
+                        ->where('idCliente', '!=', $cliente->idCliente)
+                        ->exists();
+                    if ($exists) {
+                        $existingPhones[] = $telefono['number'];
+                    }
+                }
+                if (!empty($existingPhones)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Algunos números de teléfono ya están registrados',
+                        'existing_phones' => $existingPhones,
+                    ], 409);
+                }
+            }
+
+            // Validación previa de fotos a eliminar y límite total
+            $deleteIds = $data['fotosEliminar'] ?? [];
+            $toDeleteCount = 0;
+            foreach ($deleteIds as $fid) {
+                $foto = FotoFachada::where('idFotoFachada', $fid)
+                    ->where('idCliente', $cliente->idCliente)
+                    ->first();
+                if (!$foto) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Foto de fachada inválida para eliminación',
+                    ], 400);
+                }
+                $toDeleteCount++;
+            }
+
+            $existingPhotosCount = FotoFachada::where('idCliente', $cliente->idCliente)->count();
+            $newFilesCount = 0;
+            if ($request->hasFile('fotosFachada')) {
+                $files = $request->file('fotosFachada');
+                if (!is_array($files)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'El campo fotosFachada debe ser un arreglo de archivos.',
+                    ], 422);
+                }
+                $newFilesCount = count($files);
+            } elseif ($request->hasFile('fotoFachada')) {
+                $newFilesCount = 1;
+            }
+
+            if (($existingPhotosCount - $toDeleteCount + $newFilesCount) > 3) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se permiten más de 3 imágenes de fachada por cliente',
+                ], 422);
+            }
+
+            DB::beginTransaction();
+            try {
+                // Actualizar campos del cliente presentes
+                $updateData = [];
+                if (isset($data['tipoCliente'])) $updateData['tipoCliente'] = $data['tipoCliente'];
+                if (isset($data['nombre'])) $updateData['nombre'] = $data['nombre'];
+                if (isset($data['apellidos'])) $updateData['apellidos'] = $data['apellidos'];
+                if (isset($data['dni'])) $updateData['dni'] = $data['dni'];
+                if (array_key_exists('ruc', $data)) $updateData['ruc'] = $data['ruc'];
+                if (array_key_exists('razonSocial', $data)) $updateData['razon_social'] = $data['razonSocial'];
+                if (isset($data['direccion'])) $updateData['direccion'] = $data['direccion'];
+
+                if (!empty($updateData)) {
+                    $cliente->update($updateData);
+                }
+
+                // Reemplazo total de teléfonos si se envía el arreglo
+                if (isset($data['telefonos'])) {
+                    Telefono::where('idCliente', $cliente->idCliente)->delete();
+                    foreach ($data['telefonos'] as $telefono) {
+                        Telefono::create([
+                            'idCliente' => $cliente->idCliente,
+                            'number' => $telefono['number'],
+                            'description' => $telefono['description'],
+                        ]);
+                    }
+                }
+
+                // Eliminar fotos seleccionadas
+                foreach ($deleteIds as $fid) {
+                    $foto = FotoFachada::where('idFotoFachada', $fid)
+                        ->where('idCliente', $cliente->idCliente)
+                        ->first();
+                    if ($foto) {
+                        $basename = basename($foto->foto);
+                        $path = public_path('storage/images/fotosFachada/' . $basename);
+                        if (file_exists($path)) {
+                            @unlink($path);
+                        }
+                        $foto->delete();
+                    }
+                }
+
+                // Agregar nuevas fotos
+                $destinationPath = public_path('storage/images/fotosFachada');
+                if (!file_exists($destinationPath)) {
+                    mkdir($destinationPath, 0755, true);
+                }
+
+                if ($request->hasFile('fotosFachada')) {
+                    foreach ($request->file('fotosFachada') as $file) {
+                        if (!$file->isValid()) {
+                            throw new \RuntimeException('Una de las imágenes es inválida o excede el tamaño permitido.');
+                        }
+                        $fotoRegistro = FotoFachada::create([
+                            'idCliente' => $cliente->idCliente,
+                            'foto' => '',
+                        ]);
+                        $extension = $file->getClientOriginalExtension();
+                        $fileName = $cliente->idCliente . '_' . $fotoRegistro->idFotoFachada . '.' . $extension;
+                        try {
+                            $file->move($destinationPath, $fileName);
+                        } catch (\Exception $e) {
+                            throw new \Exception('Error al guardar la imagen de fachada: ' . $e->getMessage());
+                        }
+                        $relativePath = "/images/fotosFachada/" . $fileName;
+                        $fotoRegistro->foto = Storage::url($relativePath);
+                        $fotoRegistro->save();
+                    }
+                } elseif ($request->hasFile('fotoFachada')) {
+                    $file = $request->file('fotoFachada');
+                    if (!$file->isValid()) {
+                        throw new \RuntimeException('La imagen enviada es inválida o excede el tamaño permitido.');
+                    }
+                    $fotoRegistro = FotoFachada::create([
+                        'idCliente' => $cliente->idCliente,
+                        'foto' => '',
+                    ]);
+                    $extension = $file->getClientOriginalExtension();
+                    $fileName = $cliente->idCliente . '_' . $fotoRegistro->idFotoFachada . '.' . $extension;
+                    try {
+                        $file->move($destinationPath, $fileName);
+                    } catch (\Exception $e) {
+                        throw new \Exception('Error al guardar la imagen de fachada: ' . $e->getMessage());
+                    }
+                    $relativePath = "/images/fotosFachada/" . $fileName;
+                    $fotoRegistro->foto = Storage::url($relativePath);
+                    $fotoRegistro->save();
+                }
+
+                DB::commit();
+
+                // Recargar relaciones y responder
+                $cliente->load(['telefonos', 'fotosFachada']);
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Cliente actualizado exitosamente',
+                    'data' => [
+                        'cliente' => $cliente,
+                        'telefonos' => $cliente->telefonos,
+                        'fotosFachada' => $cliente->fotosFachada,
+                    ],
+                ], 200);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                throw $e;
+            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al actualizar el cliente',
+                'error' => config('app.debug') ? $e->getMessage() : 'Internal Server Error',
+            ], 500);
+        }
+    }
+
+    /**
      * Validaciones adicionales según el tipo de cliente
      */
     private function validateByCustomerType(array $data)

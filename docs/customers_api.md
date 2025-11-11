@@ -355,45 +355,124 @@ o
   - `GET /create-storage-link` (ruta de utilidad incluida) o `php artisan storage:link`.
 - Los listados y el detalle (`GET /api/customers` y `GET /api/customers/{id}`) retornan teléfonos, y pueden ampliarse en el futuro para incluir `fotosFachada` si se requiere.
 
-## Ejemplos `curl`
+## Ejemplos de requests (JSON)
 
-- Sin imágenes (JSON):
-```
-curl -X POST http://localhost:8000/api/customers/create \
-  -H "Content-Type: application/json" \
-  -d '{
-    "tipoCliente": "Minorista",
-    "nombre": "Juan",
-    "apellidos": "Pérez",
-    "dni": "12345678",
-    "direccion": "Calle Falsa 123, Ciudad",
-    "telefonos": [{"description": "Principal", "number": "987654321"}]
-  }'
+- Crear sin imágenes (JSON):
+```json
+{
+  "tipoCliente": "Minorista",
+  "nombre": "Juan",
+  "apellidos": "Pérez",
+  "dni": "12345678",
+  "direccion": "Calle Falsa 123, Ciudad",
+  "telefonos": [{"description": "Principal", "number": "987654321"}]
+}
 ```
 
-- Con múltiples imágenes (multipart/form-data):
-```
-curl -X POST http://localhost:8000/api/customers/create \
-  -F 'tipoCliente=Minorista' \
-  -F 'nombre=Juan' \
-  -F 'apellidos=Pérez' \
-  -F 'dni=12345678' \
-  -F 'direccion=Calle Falsa 123, Ciudad' \
-  -F 'telefonos[0][description]=Principal' \
-  -F 'telefonos[0][number]=987654321' \
-  -F 'fotosFachada[]=@/ruta/imagen1.png' \
-  -F 'fotosFachada[]=@/ruta/imagen2.jpg'
+- Crear con múltiples imágenes (multipart/form-data, representado como objeto JSON conceptual):
+```json
+{
+  "tipoCliente": "Minorista",
+  "nombre": "Juan",
+  "apellidos": "Pérez",
+  "dni": "12345678",
+  "direccion": "Calle Falsa 123, Ciudad",
+  "telefonos": [{"description": "Principal", "number": "987654321"}],
+  "fotosFachada": ["<archivo: imagen1.png>", "<archivo: imagen2.jpg>"]
+}
 ```
 
-- Compatibilidad con una sola imagen:
+- Compatibilidad con una sola imagen (multipart/form-data, conceptual):
+```json
+{
+  "tipoCliente": "Minorista",
+  "nombre": "Juan",
+  "apellidos": "Pérez",
+  "dni": "12345678",
+  "direccion": "Calle Falsa 123, Ciudad",
+  "telefonos": [{"description": "Principal", "number": "987654321"}],
+  "fotoFachada": "<archivo: imagen.png>"
+}
 ```
-curl -X POST http://localhost:8000/api/customers/create \
-  -F 'tipoCliente=Minorista' \
-  -F 'nombre=Juan' \
-  -F 'apellidos=Pérez' \
-  -F 'dni=12345678' \
-  -F 'direccion=Calle Falsa 123, Ciudad' \
-  -F 'telefonos[0][description]=Principal' \
-  -F 'telefonos[0][number]=987654321' \
-  -F 'fotoFachada=@/ruta/imagen.png'
+
+## Actualizar un cliente
+
+- Endpoint: `PUT /api/customers/{id}` o `PATCH /api/customers/{id}`
+- Content-Type: `application/json` (sin imágenes) o `multipart/form-data` (con imágenes)
+- Comportamiento de teléfonos: si envías `telefonos`, se realiza reemplazo total (se borran los existentes y se crean los nuevos). Si no envías `telefonos`, no se tocan.
+
+### Campos admitidos (todos opcionales)
+- `tipoCliente` (`Minorista | Mayorista | Independiente`)
+- `nombre` (string, min: 2, max: 100)
+- `apellidos` (string, min: 2, max: 100)
+- `dni` (string, validado por regla interna; unicidad ignorando el propio cliente)
+- `ruc` (string, opcional; validado por regla interna; puede ser `null`)
+- `razonSocial` (string, opcional; min: 5, max: 200; puede ser `null`)
+- `direccion` (string, min: 10, max: 500)
+- `telefonos` (array para reemplazo total)
+  - `telefonos.*.description` (string, max: 50)
+  - `telefonos.*.number` (string, validado por regla interna; unicidad contra otros clientes)
+- `fotosEliminar` (array de IDs `idFotoFachada` que pertenezcan al cliente)
+- `fotosFachada` (arreglo de imágenes a agregar; `image`, máx. 3 en total por cliente)
+- `fotoFachada` (compatibilidad: única imagen a agregar)
+
+### Reglas de imágenes de fachada
+- Límite: como resultado de eliminar y agregar, el total no puede superar 3.
+- Borrado: valida que cada `idFotoFachada` pertenezca al cliente; elimina archivo físico y registro.
+- Agregado: crea registro, mueve archivo a `public/storage/images/fotosFachada/` con nombre `idCliente_idFotoFachada.ext`, y guarda URL `/storage/images/fotosFachada/...`.
+
+### Respuestas
+- `200 OK`: cliente actualizado exitosamente.
+- `404 Not Found`: cliente no existe.
+- `422 Unprocessable Entity`: errores de validación (incluye exceder el límite de 3 imágenes).
+- `409 Conflict`: conflictos de unicidad (`dni` o `telefonos.*.number`).
+- `500 Internal Server Error`: error inesperado.
+
+### Ejemplo de request (JSON)
+```json
+{
+  "nombre": "Juan Mod",
+  "direccion": "Calle Nueva 456, Ciudad",
+  "telefonos": [
+    { "description": "Principal", "number": "987654321" },
+    { "description": "Trabajo", "number": "912345678" }
+  ]
+}
+```
+
+### Ejemplo conceptual (multipart/form-data con imágenes y eliminación)
+```json
+{
+  "fotosEliminar": [456],
+  "fotosFachada": ["<archivo: imagen1.jpg>", "<archivo: imagen2.png>"]
+}
+```
+
+### Respuesta 200
+```json
+{
+  "success": true,
+  "message": "Cliente actualizado exitosamente",
+  "data": {
+    "cliente": {
+      "idCliente": 123,
+      "tipoCliente": "Minorista",
+      "nombre": "Juan Mod",
+      "apellidos": "Pérez",
+      "dni": "12345678",
+      "ruc": null,
+      "razon_social": null,
+      "direccion": "Calle Nueva 456, Ciudad",
+      "created_at": "2025-11-09T12:00:00.000000Z",
+      "updated_at": "2025-11-11T12:00:00.000000Z"
+    },
+    "telefonos": [
+      { "idTelefono": 1, "idCliente": 123, "number": "987654321", "description": "Principal" },
+      { "idTelefono": 2, "idCliente": 123, "number": "912345678", "description": "Trabajo" }
+    ],
+    "fotosFachada": [
+      { "idFotoFachada": 458, "idCliente": 123, "foto": "/storage/images/fotosFachada/123_458.jpg" }
+    ]
+  }
+}
 ```

@@ -32,3 +32,4 @@ Route::post('/customers/create', [CustomerController::class, 'createCustomer']);
 // Endpoints RESTful solicitados
 Route::get('/customers', [CustomerController::class, 'index']);
 Route::get('/customers/{id}', [CustomerController::class, 'show']);
+Route::match(['put','patch'], '/customers/{id}', [CustomerController::class, 'updateCustomer']);
