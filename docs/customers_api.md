@@ -476,3 +476,39 @@ o
   }
 }
 ```
+
+## Eliminar un cliente
+
+- Endpoint: `DELETE /api/customers/{id}`
+
+### Comportamiento
+- Elimina el registro del cliente.
+- Elimina todos los teléfonos asociados.
+- Elimina todas las fotos de fachada asociadas.
+- Borra los archivos físicos en `public/storage/images/fotosFachada/` correspondientes a cada foto.
+
+### Respuestas
+- `200 OK`: cliente eliminado exitosamente.
+- `404 Not Found`: cliente no existe.
+- `400 Bad Request`: ID inválido (debe ser `integer`, `min:1`).
+- `500 Internal Server Error`: error inesperado durante la eliminación.
+
+### Ejemplo de respuesta 200
+```json
+{
+  "success": true,
+  "message": "Cliente eliminado exitosamente"
+}
+```
+
+### Ejemplo de respuesta 404
+```json
+{
+  "success": false,
+  "message": "Cliente no encontrado"
+}
+```
+
+### Notas
+- Las rutas de las fotos se almacenan como URLs de `Storage::url`, por ejemplo: `/storage/images/fotosFachada/123_456.jpg`.
+- Para servir archivos desde `storage`, asegúrate de tener el enlace simbólico creado (`php artisan storage:link`).
