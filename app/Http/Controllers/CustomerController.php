@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cliente;
+use App\Models\FotoFachada;
 use App\Models\Telefono;
 use App\Rules\DniRule;
 use App\Rules\PhoneNumberRule;
 use App\Rules\RucRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class CustomerController extends Controller
@@ -114,6 +116,8 @@ class CustomerController extends Controller
                 'telefonos' => 'required|array|min:1',
                 'telefonos.*.description' => 'required|string|max:50',
                 'telefonos.*.number' => ['required', 'string', new PhoneNumberRule()],
+                // Validación de foto de fachada
+                'fotoFachada' => 'sometimes|image|max:2048',
             ]);
 
             if ($validator->fails()) {
@@ -187,17 +191,49 @@ class CustomerController extends Controller
                     ]);
                 }
 
+                // Subir y registrar foto de fachada si se envía
+                if ($request->hasFile('fotoFachada')) {
+                    $file = $request->file('fotoFachada');
+
+                    // Crear registro para obtener idFotoFachada
+                    $fotoRegistro = FotoFachada::create([
+                        'idCliente' => $cliente->idCliente,
+                        'foto' => '',
+                    ]);
+
+                    // Ruta física dentro del public (coherente con products)
+                    $destinationPath = public_path('storage/images/fotosFachada');
+
+                    // Crear carpeta si no existe
+                    if (!file_exists($destinationPath)) {
+                        mkdir($destinationPath, 0755, true);
+                    }
+
+                    // Nombre de archivo: idCliente_idFotoFachada.extensión
+                    $extension = $file->getClientOriginalExtension();
+                    $fileName = $cliente->idCliente . '_' . $fotoRegistro->idFotoFachada . '.' . $extension;
+
+                    // Mover el archivo
+                    $file->move($destinationPath, $fileName);
+
+                    // Guardar la URL usando la misma lógica que productos
+                    $relativePath = "/images/fotosFachada/" . $fileName;
+                    $fotoRegistro->foto = Storage::url($relativePath);
+                    $fotoRegistro->save();
+                }
+
                 DB::commit();
 
-                // Cargar la relación de teléfonos
-                $cliente->load('telefonos');
+                // Cargar las relaciones
+                $cliente->load(['telefonos', 'fotosFachada']);
 
                 return response()->json([
                     'success' => true,
                     'message' => 'Cliente creado exitosamente',
                     'data' => [
                         'cliente' => $cliente,
-                        'telefonos' => $cliente->telefonos
+                        'telefonos' => $cliente->telefonos,
+                        'fotosFachada' => $cliente->fotosFachada,
                     ]
                 ], 201);
 

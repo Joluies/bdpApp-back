@@ -121,3 +121,141 @@
 - El arreglo `telefonos` siempre es un arreglo, puede ser vacío.
 - La paginación devuelve `links` y `meta` estándar de Laravel.
 - Filtros disponibles: `tipo` y `nombre`.
+
+## Crear un cliente
+
+- Endpoint: `POST /api/customers/create`
+- Content-Type: `multipart/form-data`
+- Campos requeridos:
+  - `tipoCliente` (`Minorista | Mayorista | Independiente`)
+  - `nombre` (string, min: 2, max: 100)
+  - `apellidos` (string, min: 2, max: 100)
+  - `dni` (string, validado por regla interna)
+  - `direccion` (string, min: 10, max: 500)
+  - `telefonos` (array mínimo 1)
+    - `telefonos.*.description` (string, max: 50)
+    - `telefonos.*.number` (string, validado por regla interna)
+- Campos opcionales:
+  - `ruc` (string, validado por regla interna)
+  - `razonSocial` (string, min: 5, max: 200)
+  - `fotoFachada` (archivo, `image`, tamaño máximo 2MB)
+
+### Observaciones sobre `fotoFachada`
+- Se almacena físicamente en `public/storage/images/fotosFachada/`.
+- El nombre del archivo sigue el formato: `idCliente_idFotoFachada.extensión`.
+- La URL se devuelve utilizando `Storage::url`, con un formato como: `/storage/images/fotosFachada/123_456.jpg`.
+- La lógica de guardado es idéntica a la de fotos de productos implementada en `productController`.
+
+### Ejemplo de request (JSON)
+```json
+{
+  "tipoCliente": "Minorista",
+  "nombre": "Juan",
+  "apellidos": "Pérez",
+  "dni": "12345678",
+  "direccion": "Calle Falsa 123, Ciudad",
+  "telefonos": [
+    { "description": "Principal", "number": "987654321" }
+  ]
+}
+```
+
+Nota: Para incluir fotos de fachada debes enviar el request como `multipart/form-data`.
+
+### Subir múltiples fotos de fachada
+- Envía el request como `multipart/form-data` y adjunta varias imágenes usando el mismo campo de formulario.
+- Ejemplo de estructura del formulario (conceptual):
+  - Campos de texto como arriba (tipoCliente, nombre, apellidos, etc.).
+  - `telefonos[0][description]`, `telefonos[0][number]`, etc.
+  - `fotoFachada[]` (adjunta una o más imágenes, cada una `image`, máx. 2MB)
+- Cada imagen será almacenada en `public/storage/images/fotosFachada/` y registrada con nombre `idCliente_idFotoFachada.extensión`.
+
+### Respuesta 201
+```json
+{
+  "success": true,
+  "message": "Cliente creado exitosamente",
+  "data": {
+    "cliente": {
+      "idCliente": 123,
+      "tipoCliente": "Minorista",
+      "nombre": "Juan",
+      "apellidos": "Pérez",
+      "dni": "12345678",
+      "ruc": null,
+      "razon_social": null,
+      "direccion": "Calle Falsa 123, Ciudad",
+      "created_at": "2025-11-09T12:00:00.000000Z",
+      "updated_at": "2025-11-09T12:00:00.000000Z"
+    },
+    "telefonos": [
+      {
+        "idTelefono": 1,
+        "idCliente": 123,
+        "number": "987654321",
+        "description": "Principal",
+        "created_at": "2025-11-09T12:00:00.000000Z",
+        "updated_at": "2025-11-09T12:00:00.000000Z"
+      }
+    ],
+    "fotosFachada": [
+      {
+        "idFotoFachada": 456,
+        "idCliente": 123,
+        "foto": "/storage/images/fotosFachada/123_456.jpg",
+        "created_at": "2025-11-09T12:00:00.000000Z",
+        "updated_at": "2025-11-09T12:00:00.000000Z"
+      },
+      {
+        "idFotoFachada": 457,
+        "idCliente": 123,
+        "foto": "/storage/images/fotosFachada/123_457.jpg",
+        "created_at": "2025-11-09T12:00:00.000000Z",
+        "updated_at": "2025-11-09T12:00:00.000000Z"
+      }
+    ]
+  }
+}
+```
+
+### Respuesta 422 (errores de validación)
+```json
+{
+  "success": false,
+  "message": "Errores de validación",
+  "errors": {
+    "fotoFachada": ["The fotoFachada must be an image."]
+  }
+}
+```
+
+### Respuesta 409 (conflictos)
+```json
+{
+  "success": false,
+  "message": "El DNI ya está registrado"
+}
+```
+
+o
+
+```json
+{
+  "success": false,
+  "message": "Algunos números de teléfono ya están registrados",
+  "existing_phones": ["987654321"]
+}
+```
+
+### Respuesta 500 (error interno)
+```json
+{
+  "success": false,
+  "message": "Error al crear el cliente"
+}
+```
+
+## Notas adicionales
+- Para servir archivos desde `storage`, asegúrate de tener el enlace simbólico creado:
+  - `GET /create-storage-link` (ruta de utilidad incluida) o `php artisan storage:link`.
+- Los listados y el detalle (`GET /api/customers` y `GET /api/customers/{id}`) retornan teléfonos, y pueden ampliarse en el futuro para incluir `fotosFachada` si se requiere.

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\FotoFachada;
 
 class Cliente extends Model
 {
@@ -69,5 +70,10 @@ class Cliente extends Model
     public function telefonos(): HasMany
     {
         return $this->hasMany(Telefono::class, 'idCliente', 'idCliente');
+    }
+
+    public function fotosFachada(): HasMany
+    {
+        return $this->hasMany(FotoFachada::class, 'idCliente', 'idCliente');
     }
 }
