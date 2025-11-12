@@ -49,9 +49,15 @@ class CustomerController extends Controller
             }
 
             $customers = $query->paginate($limit)->appends($request->query());
+            // Obtener la estructura completa del recurso (data, links, meta)
+            $resource = \App\Http\Resources\CustomerResource::collection($customers);
+            $payload = $resource->response()->getData(true);
 
-            return \App\Http\Resources\CustomerResource::collection($customers)
-                ->additional(['success' => true]);
+            // Envolver dentro de la clave 'data' para coincidir con la estructura esperada del test
+            return response()->json([
+                'success' => true,
+                'data' => $payload,
+            ], 200);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -120,6 +126,10 @@ class CustomerController extends Controller
                 'telefonos' => 'required|array|min:1',
                 'telefonos.*.description' => 'required|string|max:50',
                 'telefonos.*.number' => ['required', 'string', new PhoneNumberRule()],
+                // Coordenadas (opcional)
+                'coordenadas' => 'sometimes|array',
+                'coordenadas.latitud' => 'required_with:coordenadas|numeric|between:-90,90',
+                'coordenadas.longitud' => 'required_with:coordenadas|numeric|between:-180,180',
                 // Validación de fotos de fachada (arreglo opcional, máximo 3 imágenes)
                 'fotosFachada' => 'sometimes|array|max:3',
                 'fotosFachada.*' => 'image|max:2048',
@@ -149,6 +159,13 @@ class CustomerController extends Controller
 
             // Sanitizar datos
             $sanitizedData = $this->sanitizeData($data);
+            // Normalizar coordenadas si vienen
+            if (isset($sanitizedData['coordenadas'])) {
+                $sanitizedData['coordenadas'] = [
+                    'latitud' => (float) $sanitizedData['coordenadas']['latitud'],
+                    'longitud' => (float) $sanitizedData['coordenadas']['longitud'],
+                ];
+            }
 
             // Verificar si el DNI ya existe
             if (Cliente::where('dni', $sanitizedData['dni'])->exists()) {
@@ -187,6 +204,7 @@ class CustomerController extends Controller
                     'ruc' => $sanitizedData['ruc'] ?? null,
                     'razon_social' => $sanitizedData['razonSocial'] ?? null,
                     'direccion' => $sanitizedData['direccion'],
+                    'coordenadas' => $sanitizedData['coordenadas'] ?? null,
                 ]);
 
                 // Crear los teléfonos
@@ -349,6 +367,10 @@ class CustomerController extends Controller
                 'ruc' => ['sometimes', 'nullable', 'string', new RucRule()],
                 'razonSocial' => 'sometimes|nullable|string|min:5|max:200',
                 'direccion' => 'sometimes|string|min:10|max:500',
+                // Coordenadas (opcional)
+                'coordenadas' => 'sometimes|array',
+                'coordenadas.latitud' => 'required_with:coordenadas|numeric|between:-90,90',
+                'coordenadas.longitud' => 'required_with:coordenadas|numeric|between:-180,180',
                 // Teléfonos (reemplazo total si se envía)
                 'telefonos' => 'sometimes|array',
                 'telefonos.*.description' => 'required_with:telefonos|string|max:50',
@@ -390,6 +412,13 @@ class CustomerController extends Controller
                     $tel['number'] = preg_replace('/[^0-9]/', '', $tel['number']);
                 }
                 unset($tel);
+            }
+            // Normalizar coordenadas (si vienen)
+            if (isset($data['coordenadas'])) {
+                $data['coordenadas'] = [
+                    'latitud' => (float) $data['coordenadas']['latitud'],
+                    'longitud' => (float) $data['coordenadas']['longitud'],
+                ];
             }
 
             // Unicidad DNI (si se envía)
@@ -474,6 +503,7 @@ class CustomerController extends Controller
                 if (array_key_exists('ruc', $data)) $updateData['ruc'] = $data['ruc'];
                 if (array_key_exists('razonSocial', $data)) $updateData['razon_social'] = $data['razonSocial'];
                 if (isset($data['direccion'])) $updateData['direccion'] = $data['direccion'];
+                if (isset($data['coordenadas'])) $updateData['coordenadas'] = $data['coordenadas'];
 
                 if (!empty($updateData)) {
                     $cliente->update($updateData);

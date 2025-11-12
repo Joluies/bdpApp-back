@@ -5,9 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\FotoFachada;
+use MatanYadaev\EloquentSpatial\Traits\HasSpatial;
+use MatanYadaev\EloquentSpatial\Objects\Point;
 
 class Cliente extends Model
 {
+    use HasSpatial;
     /**
      * La tabla asociada al modelo.
      *
@@ -56,6 +59,7 @@ class Cliente extends Model
         'ruc',
         'razon_social',
         'direccion',
+        'coordenadas',
     ];
 
     /**
@@ -66,6 +70,83 @@ class Cliente extends Model
     protected $casts = [
         'tipoCliente' => 'string', // Enum: Minorista, Mayorista, Independiente
     ];
+
+    // Campos espaciales manejados vía casts y HasSpatial
+
+    /**
+     * Mutator: acepta JSON {latitud, longitud} y guarda POINT en MySQL o JSON en sqlite.
+     */
+    public function setCoordenadasAttribute($value): void
+    {
+        if ($value === null) {
+            $this->attributes['coordenadas'] = null;
+            return;
+        }
+
+        // Permitir array/objeto con llaves latitud/longitud
+        $lat = null;
+        $lng = null;
+        if (is_array($value)) {
+            $lat = $value['latitud'] ?? $value['latitude'] ?? null;
+            $lng = $value['longitud'] ?? $value['longitude'] ?? null;
+        } elseif (is_object($value)) {
+            $lat = $value->latitud ?? $value->latitude ?? null;
+            $lng = $value->longitud ?? $value->longitude ?? null;
+        }
+
+        if ($lat === null || $lng === null) {
+            // no set si formato inválido
+            $this->attributes['coordenadas'] = null;
+            return;
+        }
+
+        // Normalizar a float
+        $lat = (float) $lat;
+        $lng = (float) $lng;
+
+        // Detectar driver para decidir almacenamiento
+        $driver = config('database.default');
+        $driverName = $driver ? config("database.connections.$driver.driver") : null;
+
+        if (in_array($driverName, ['mysql', 'mariadb'], true)) {
+            $this->attributes['coordenadas'] = new Point($lat, $lng);
+        } else {
+            // sqlite: almacenar JSON como texto
+            $this->attributes['coordenadas'] = json_encode(['latitud' => $lat, 'longitud' => $lng]);
+        }
+    }
+
+    /**
+     * Accessor: devuelve JSON {latitud, longitud} para serialización consistente.
+     */
+    public function getCoordenadasAttribute($value)
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        // Si SpatialTrait entregó Point, transformar a JSON esperado
+        if ($value instanceof Point) {
+            return [
+                'latitud' => (float) $value->latitude,
+                'longitud' => (float) $value->longitude,
+            ];
+        }
+
+        // Si viene como texto (sqlite), intentar decodificar
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            if (is_array($decoded) && isset($decoded['latitud']) && isset($decoded['longitud'])) {
+                return [
+                    'latitud' => (float) $decoded['latitud'],
+                    'longitud' => (float) $decoded['longitud'],
+                ];
+            }
+        }
+
+        // Fallback: no convertible
+        return null;
+    }
 
     public function telefonos(): HasMany
     {

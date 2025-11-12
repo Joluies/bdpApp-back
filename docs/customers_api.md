@@ -23,6 +23,7 @@
       "ruc": "20706029597",
       "razonSocial": "DrompsDev",
       "direccion": "Sector 2 Grupo 16 Manzana G Lote 20",
+      "coordenadas": { "latitud": -12.046374, "longitud": -77.042793 },
       "telefonos": [
         {
           "idTelefono": 1,
@@ -86,6 +87,7 @@
     "ruc": "20706029597",
     "razonSocial": "DrompsDev",
     "direccion": "Sector 2 Grupo 16 Manzana G Lote 20",
+    "coordenadas": { "latitud": -12.046374, "longitud": -77.042793 },
     "telefonos": [
       {
         "idTelefono": 1,
@@ -129,6 +131,7 @@
 - Los campos `ruc` y `razonSocial` ahora son opcionales para cualquier tipo de cliente (`Minorista`, `Mayorista`, `Independiente`). Pueden ser `null` sin restricciones cruzadas.
 - El arreglo `telefonos` siempre es un arreglo, puede ser vacío.
 - El arreglo `fotosFachada` siempre es un arreglo, puede ser vacío.
+- El campo `coordenadas` es opcional y se devuelve como objeto `{ "latitud": number, "longitud": number }` o `null`. Está presente en el listado y el detalle.
 - La paginación devuelve `links` y `meta` estándar de Laravel.
 - Filtros disponibles: `tipo` y `nombre`.
 
@@ -150,6 +153,9 @@
   - `razonSocial` (string, min: 5, max: 200)
   - `fotosFachada` (arreglo opcional de imágenes, máx. 3; cada una `image`, tamaño máximo 2MB)
   - `fotoFachada` (compatibilidad con una sola imagen; `image`, tamaño máximo 2MB)
+  - `coordenadas` (objeto, opcional; puede ser `null`). Si se envía, debe tener:
+    - `latitud` (number, rango [-90, 90])
+    - `longitud` (number, rango [-180, 180])
 
 ### Observaciones sobre imágenes de fachada
 - Las imágenes se almacenan físicamente en `public/storage/images/fotosFachada/`.
@@ -216,6 +222,19 @@ paths:
                   type: string
                   minLength: 10
                   maxLength: 500
+                coordenadas:
+                  type: object
+                  nullable: true
+                  description: Coordenadas geográficas; si se envía, se validan rangos.
+                  properties:
+                    latitud:
+                      type: number
+                      minimum: -90
+                      maximum: 90
+                    longitud:
+                      type: number
+                      minimum: -180
+                      maximum: 180
                 telefonos:
                   type: array
                   minItems: 1
@@ -277,6 +296,7 @@ paths:
       "ruc": null,
       "razon_social": null,
       "direccion": "Calle Falsa 123, Ciudad",
+      "coordenadas": { "latitud": -12.046374, "longitud": -77.042793 },
       "created_at": "2025-11-09T12:00:00.000000Z",
       "updated_at": "2025-11-09T12:00:00.000000Z"
     },
@@ -318,7 +338,9 @@ paths:
   "errors": {
     "fotosFachada": ["The fotosFachada must be an array.", "The fotosFachada must not have more than 3 items."],
     "fotosFachada.0": ["The fotosFachada.0 must be an image.", "The fotosFachada.0 may not be greater than 2048 kilobytes."],
-    "fotoFachada": ["The fotoFachada must be an image.", "The fotoFachada may not be greater than 2048 kilobytes."]
+    "fotoFachada": ["The fotoFachada must be an image.", "The fotoFachada may not be greater than 2048 kilobytes."],
+    "coordenadas.latitud": ["The coordenadas.latitud must be between -90 and 90."],
+    "coordenadas.longitud": ["The coordenadas.longitud must be between -180 and 180."]
   }
 }
 ```
@@ -415,6 +437,14 @@ o
 - `fotosEliminar` (array de IDs `idFotoFachada` que pertenezcan al cliente)
 - `fotosFachada` (arreglo de imágenes a agregar; `image`, máx. 3 en total por cliente)
 - `fotoFachada` (compatibilidad: única imagen a agregar)
+ - `coordenadas` (objeto o `null`). Si se envía objeto, debe incluir:
+   - `latitud` (number, rango [-90, 90])
+   - `longitud` (number, rango [-180, 180])
+
+#### Validación y comportamiento de `coordenadas`
+- Si no se envía, las coordenadas no cambian.
+- Si se envía como objeto, se valida rango y se guarda.
+- Si se envía como `null`, se borran las coordenadas del cliente.
 
 ### Reglas de imágenes de fachada
 - Límite: como resultado de eliminar y agregar, el total no puede superar 3.
@@ -463,6 +493,7 @@ o
       "ruc": null,
       "razon_social": null,
       "direccion": "Calle Nueva 456, Ciudad",
+      "coordenadas": null,
       "created_at": "2025-11-09T12:00:00.000000Z",
       "updated_at": "2025-11-11T12:00:00.000000Z"
     },
@@ -512,3 +543,4 @@ o
 ### Notas
 - Las rutas de las fotos se almacenan como URLs de `Storage::url`, por ejemplo: `/storage/images/fotosFachada/123_456.jpg`.
 - Para servir archivos desde `storage`, asegúrate de tener el enlace simbólico creado (`php artisan storage:link`).
+- Las coordenadas se almacenan en base de datos como `POINT` (MySQL/MariaDB) o como texto en entornos de prueba SQLite, pero la API siempre expone y acepta el formato JSON `{ "latitud": number, "longitud": number }`.

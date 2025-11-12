@@ -23,6 +23,7 @@ class CustomerResource extends JsonResource
             'ruc' => $this->ruc ?? null,
             'razonSocial' => $this->razon_social ?? null,
             'direccion' => $this->direccion,
+            'coordenadas' => $this->coordenadas, // accessor returns JSON {latitud,longitud} or null
             'telefonos' => TelefonoResource::collection($this->whenLoaded('telefonos')), // always array when loaded
             'fotosFachada' => FotoFachadaResource::collection($this->whenLoaded('fotosFachada')),
             'created_at' => $this->created_at?->toJSON(),
