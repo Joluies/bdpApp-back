@@ -1,0 +1,255 @@
+═══════════════════════════════════════════════════════════════
+                   CHECKLIST DE IMPLEMENTACIÓN
+                        Almacenamiento de Imágenes
+═══════════════════════════════════════════════════════════════
+
+Esta lista ayuda a verificar que la solución está completamente
+implementada y funcionando correctamente.
+
+Marca [X] cuando completes cada paso.
+
+
+FASE 1: VERIFICACIÓN DE ARCHIVOS
+═══════════════════════════════════════════════════════════════
+
+Backend - Archivos Modificados:
+  [ ] config/filesystems.php
+      Debe tener: 'root' => storage_path('app')
+      Debe tener: 'visibility' => 'public'
+      
+  [ ] app/Http/Controllers/productController.php
+      Debe tener: putFileAs('img', ...)
+      Debe tener: \Log::info(...) en store()
+      Debe tener: \Log::info(...) en update()
+      Debe tener: getFullImageUrl() helper
+
+Backend - Archivos Nuevos:
+  [ ] diagnose.php (verificador de estructura)
+  [ ] view-logs.php (visualizador de logs)
+  [ ] verify-solution.sh (script de verificación)
+
+Documentación:
+  [ ] COMIENZA_AQUI.md (guía rápida)
+  [ ] README_SOLUCION.md (índice maestro)
+  [ ] RESUMEN_SOLUCION_COMPLETA.md (detalles técnicos)
+  [ ] DIAGNOSTICO_ALMACENAMIENTO.md (arquitectura)
+  [ ] GUIA_PRUEBAS_IMAGENES.md (tests)
+  [ ] SOLUCION_RESUMEN.txt (resumen text)
+  [ ] SUMARIO_EJECUTIVO.md (resumen ejecutivo)
+
+Frontend - Archivos Modificados:
+  [ ] BDP-FRONT/services/products-api.service.ts
+      Debe tener: updateProductWithImage() método
+      
+  [ ] BDP-FRONT/components/products/edit-product-modal.tsx
+      Debe tener: imageFile: imageFile en updatedData
+      
+  [ ] BDP-FRONT/components/products/content.tsx
+      Debe tener: Detecta imageFile en updatedData
+
+
+FASE 2: VERIFICACIÓN DE ESTRUCTURA
+═══════════════════════════════════════════════════════════════
+
+Carpetas de Almacenamiento:
+  [ ] storage/ existe
+  [ ] storage/app/ existe
+  [ ] storage/app/img/ existe (debe crearse si no existe)
+  [ ] storage/logs/ existe
+
+Permisos de Escritura:
+  [ ] storage/ es escribible (ls -ld storage/ muestra "w")
+  [ ] storage/app/ es escribible
+  [ ] storage/app/img/ es escribible
+  [ ] storage/logs/ es escribible
+
+
+FASE 3: VERIFICACIÓN AUTOMÁTICA
+═══════════════════════════════════════════════════════════════
+
+Ejecutar Script de Verificación:
+  [ ] Abre terminal en bdp-backend/
+  [ ] Ejecuta: bash verify-solution.sh
+  [ ] Resultado: Mínimo 20 ✓ verdes
+  [ ] Si hay ✗ rojos: Ejecuta mkdir -p storage/app/img
+
+
+Ejecutar Diagnóstico:
+  [ ] Ejecuta: php diagnose.php
+  [ ] Todos los puntos deben mostrar ✓
+  [ ] Si hay problemas: Ejecuta chmod -R 755 storage/
+
+
+FASE 4: PRUEBAS FUNCIONALES
+═══════════════════════════════════════════════════════════════
+
+Test 1: Crear Producto CON Imagen (debe funcionar)
+  [ ] Abre Frontend
+  [ ] Clic en "Crear Producto"
+  [ ] Rellena datos básicos
+  [ ] Sube una imagen
+  [ ] Haz clic en "Crear"
+  [ ] En DevTools Console: Ves "Archivo de imagen agregado"
+  [ ] Producto aparece en tabla con imagen
+  [ ] Resultado esperado: ✅ PASA
+
+Test 2: Actualizar Producto SIN Cambiar Imagen
+  [ ] Abre tabla de productos
+  [ ] Clic en "Editar"
+  [ ] Modifica SOLO el nombre (NO cambies imagen)
+  [ ] Haz clic en "Guardar"
+  [ ] En DevTools: Ves "No se detecta imagen"
+  [ ] Producto se actualiza sin error
+  [ ] Resultado esperado: ✅ PASA
+
+Test 3: Actualizar Producto CON Cambiar Imagen
+  [ ] Abre tabla de productos
+  [ ] Clic en "Editar"
+  [ ] Selecciona imagen diferente (clic en vista previa)
+  [ ] Elige una imagen JPG/PNG del computador
+  [ ] Haz clic en "Guardar"
+  [ ] En DevTools: Ves "Detectada imagen para actualizar"
+  [ ] En DevTools: Ves "Enviando actualización con imagen"
+  [ ] Producto se actualiza y se ve imagen nueva
+  [ ] Resultado esperado: ✅ PASA
+
+Test 4: Verificar en Logs
+  [ ] Abre terminal
+  [ ] Ejecuta: php view-logs.php
+  [ ] Busca: "INICIANDO ACTUALIZACIÓN"
+  [ ] Busca: "Imagen guardada exitosamente"
+  [ ] Busca: "Producto guardado"
+  [ ] Resultado esperado: ✅ PASA
+
+Test 5: Verificar Archivos Guardados
+  [ ] Abre terminal
+  [ ] Ejecuta: ls -lah storage/app/img/
+  [ ] Debes ver archivos .jpg o .png
+  [ ] Nombre formato: 1767XXXXXX_XXXXXX.jpg
+  [ ] Resultado esperado: ✅ PASA
+
+Test 6: Acceder Imagen en Navegador
+  [ ] Abre pestaña nueva
+  [ ] URL: https://api.bebidasdelperuapp.com/storage/img/[nombre].jpg
+  [ ] Imagen debe aparecer
+  [ ] Resultado esperado: ✅ PASA
+
+
+FASE 5: VALIDACIÓN DE BASE DE DATOS
+═══════════════════════════════════════════════════════════════
+
+Verificar BD:
+  [ ] Abre phpMyAdmin o CLI
+  [ ] SELECT id, nombre, urlImage FROM productos LIMIT 5;
+  [ ] urlImage debe tener valores como: storage/img/1767154892_abc.jpg
+  [ ] urlImage NO debe ser NULL
+  [ ] urlImage NO debe tener storage/storage//
+  [ ] Resultado esperado: ✅ PASA
+
+
+FASE 6: DIAGNÓSTICO DE PROBLEMAS
+═══════════════════════════════════════════════════════════════
+
+Si Frontend NO Envía Imagen:
+  [ ] Revisar en: edit-product-modal.tsx
+  [ ] Debe tener: imageFile: imageFile en updatedData
+  [ ] Verificar que el input file existe
+  [ ] Revisar console por errores de JavaScript
+
+Si Backend NO Guarda Imagen:
+  [ ] Ejecutar: php diagnose.php
+  [ ] Verificar que storage/app/img/ es escribible
+  [ ] Ejecutar: php view-logs.php
+  [ ] Buscar: "Error al guardar imagen"
+  [ ] Ver mensaje de error específico
+
+Si URL es Incorrecta:
+  [ ] Revisar BD: SELECT urlImage FROM productos
+  [ ] Si tiene storage/storage//: Problema en getFullImageUrl()
+  [ ] Si tiene /images/products: Versión vieja de código
+  [ ] Ejecutar git diff para ver cambios
+
+Si Logs No Se Ven:
+  [ ] Ejecutar: php view-logs.php
+  [ ] Si está vacío o pequeño: Aún no se ejecutaron operaciones
+  [ ] Primero ejecutar tests en frontend
+  [ ] Luego revisar logs
+
+
+FASE 7: VALIDACIÓN FINAL
+═══════════════════════════════════════════════════════════════
+
+Todos los Tests Deben Pasar:
+  [ ] Test 1 (Crear): ✅
+  [ ] Test 2 (Actualizar sin imagen): ✅
+  [ ] Test 3 (Actualizar con imagen): ✅
+  [ ] Test 4 (Logs): ✅
+  [ ] Test 5 (Archivos en disco): ✅
+  [ ] Test 6 (Navegador): ✅
+
+Verificación Automática:
+  [ ] bash verify-solution.sh: 20+ ✓
+  [ ] php diagnose.php: todos ✓
+  [ ] php view-logs.php: sin errores
+
+Base de Datos:
+  [ ] urlImage tiene valores correctos
+  [ ] urlImage empieza con "storage/img/"
+  [ ] urlImage NO es NULL
+  [ ] urlImage NO tiene duplicados
+
+Rendimiento:
+  [ ] Crear producto con imagen: < 5 segundos
+  [ ] Actualizar con imagen: < 5 segundos
+  [ ] Ver lista de productos: instantáneo
+
+
+FASE 8: DOCUMENTACIÓN
+═══════════════════════════════════════════════════════════════
+
+Documentación Disponible:
+  [ ] COMIENZA_AQUI.md leído
+  [ ] README_SOLUCION.md hojeado
+  [ ] RESUMEN_SOLUCION_COMPLETA.md disponible
+  [ ] DIAGNOSTICO_ALMACENAMIENTO.md disponible
+  [ ] GUIA_PRUEBAS_IMAGENES.md disponible
+  [ ] SOLUCION_RESUMEN.txt disponible
+  [ ] SUMARIO_EJECUTIVO.md disponible
+
+Conocimiento:
+  [ ] Entiendo por qué se usa FormData
+  [ ] Entiendo diferencia entre disk('local') y disk('public')
+  [ ] Entiendo flujo de actualización
+  [ ] Entiendo cómo leer los logs
+  [ ] Entiendo cómo diagnosticar problemas
+
+
+RESULTADO FINAL
+═══════════════════════════════════════════════════════════════
+
+Cuenta el número de ✓ completadas:
+
+Fase 1 (Archivos): ___ / 12
+Fase 2 (Estructura): ___ / 8
+Fase 3 (Automatización): ___ / 4
+Fase 4 (Funcional): ___ / 24
+Fase 5 (BD): ___ / 5
+Fase 6 (Troubleshooting): ___ / 8
+Fase 7 (Validación): ___ / 13
+Fase 8 (Documentación): ___ / 12
+
+TOTAL: ___ / 86
+
+Rúbrica:
+  85-86: ✅ PERFECTO - Solución completamente validada
+  75-84: ✅ BIEN - Solución implementada y funcionando
+  65-74: ⚠️  REVISAR - Algunos problemas por resolver
+  <65:  ❌ INCOMPLETO - Vuelve a los pasos iniciales
+
+
+═══════════════════════════════════════════════════════════════
+Cuando completes TODO este checklist, la solución está lista
+para producción.
+
+Necesitas ayuda? Lee COMIENZA_AQUI.md
+═══════════════════════════════════════════════════════════════

@@ -28,15 +28,26 @@ class clienteController extends Controller
     }
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
+        // Validación condicional según tipoCliente
+        $rules = [
             'tipoCliente' => "required|in:minorista,mayorista,independiente",
             'nombre' => "required|max:100",
             'apellidos' => "required|max:100",
             'dni' => "required|digits:8",
-            'ruc' => "required|digits:11",
-            'razonSocial' => "required|max:200",
             'direccion' => "required",
-        ]);
+        ];
+
+        // Agregar validaciones específicas según el tipo de cliente
+        if ($request->tipoCliente === 'mayorista') {
+            $rules['ruc'] = "required|digits:11";
+            $rules['razonSocial'] = "required|max:200";
+        } else {
+            // Para minoristas e independientes, RUC y razonSocial son opcionales
+            $rules['ruc'] = "nullable|digits:11";
+            $rules['razonSocial'] = "nullable|max:200";
+        }
+
+        $validator = Validator::make($request->all(), $rules);
 
         if ($validator->fails()) {
             $data = [
@@ -52,8 +63,8 @@ class clienteController extends Controller
             'nombre' => $request->nombre,
             'apellidos' => $request->apellidos,
             'dni' => $request->dni,
-            'ruc' => $request->ruc,
-            'razon_social' => $request->razonSocial,
+            'ruc' => $request->ruc ?? null,
+            'razon_social' => $request->razonSocial ?? null,
             'direccion' => $request->direccion,
         ]);
 

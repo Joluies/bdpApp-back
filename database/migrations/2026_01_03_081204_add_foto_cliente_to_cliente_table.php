@@ -11,9 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        //
-        Schema::table('products', function (Blueprint $table) {
-            $table->string('urlImage')->nullable();
+        Schema::table('cliente', function (Blueprint $table) {
+            $table->string('fotoCliente')->nullable()->after('direccion');
         });
     }
 
@@ -22,6 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        //
+        Schema::table('cliente', function (Blueprint $table) {
+            $table->dropColumn('fotoCliente');
+        });
     }
 };

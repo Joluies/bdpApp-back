@@ -59,7 +59,11 @@ class Cliente extends Model
         'ruc',
         'razon_social',
         'direccion',
+        'distrito',
+        'telefonos',
         'coordenadas',
+        'fotoCliente',
+        'codigoCliente',
     ];
 
     /**
@@ -69,6 +73,7 @@ class Cliente extends Model
      */
     protected $casts = [
         'tipoCliente' => 'string', // Enum: Minorista, Mayorista, Independiente
+        'coordenadas' => 'array', // ✅ Castear coordenadas como array
     ];
 
     // Campos espaciales manejados vía casts y HasSpatial
@@ -146,6 +151,31 @@ class Cliente extends Model
 
         // Fallback: no convertible
         return null;
+    }
+
+    /**
+     * Mutator: generar automáticamente codigoCliente basado en idCliente
+     */
+    public function setCodigoClienteAttribute($value): void
+    {
+        // Si no se proporciona valor, generar basado en idCliente
+        if (empty($value) && $this->idCliente) {
+            $this->attributes['codigoCliente'] = 'clientBdp' . str_pad($this->idCliente, 4, '0', STR_PAD_LEFT);
+        } else {
+            $this->attributes['codigoCliente'] = $value;
+        }
+    }
+
+    /**
+     * Accessor: devolver codigoCliente, generando si es necesario
+     */
+    public function getCodigoClienteAttribute($value)
+    {
+        // Si el valor está vacío, generar basado en idCliente
+        if (empty($value) && $this->idCliente) {
+            return 'clientBdp' . str_pad($this->idCliente, 4, '0', STR_PAD_LEFT);
+        }
+        return $value;
     }
 
     public function telefonos(): HasMany
